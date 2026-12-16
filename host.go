@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/grandcat/zeroconf"
 	"io"
+	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -16,7 +17,10 @@ import (
 	"time"
 )
 
-type request struct{ Op, TV, Fingerprint, URL, Code string }
+type request struct {
+	Op, TV, Fingerprint, URL, Code string
+	Direct                         bool
+}
 type result map[string]any
 
 func validIP(s string) bool {
@@ -144,7 +148,12 @@ func handle(root string, r request, in io.Reader, out io.Writer) (result, error)
 		return nil, e
 	}
 	defer c.Close()
-	model, e := c.launch(r.URL)
+	var model string
+	if !r.Direct && youtubeVideo(r.URL) {
+		model, e = viaBrowser(c.LocalAddr().(*net.TCPAddr).IP, r.TV, r.URL, 18*time.Second, c.launch)
+	} else {
+		model, e = c.launch(r.URL)
+	}
 	if e != nil {
 		return nil, e
 	}

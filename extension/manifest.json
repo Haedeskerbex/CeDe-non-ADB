@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "CeDe (non-ADB)",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtV1/zIbg7PQq9IJeJ5KO4F2yvm2AV398R7X3pD6/jvgrL3WqGUTHnzaAPvKby1hEB1oqPcVWReXoKJSlroB8Itcx1HpFucXy/K3DlyIW37LVDSYeIN6ia7w+rqX557PMumPEZvpgTmoU3QTb0S7DxCvGbxBG2uDyRpDK0d15LtVRXTOQ7ifF6Ip2H20wQNUB4R93Dqxm+mAyxcM2zdF+EcFzbniI389L6gRNVXpjgV3ydxrUx8DARmBghjSPgjvVTWMUUmmjIzZYmxC70qqBd+DqBM4a6jiZS0XxQfFSPrN207My9jYEbtcXTqI3XM70aV2aQe3xKn4q8aItePo1HQIDAQAB",
   "description": "Pair with Android TV and open links using its default web handler. No ADB required.",
   "permissions": [
     "activeTab",
+    "scripting",
     "contextMenus",
     "nativeMessaging",
     "storage"

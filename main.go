@@ -162,7 +162,7 @@ func main() {
 		return
 	}
 	input := bufio.NewReader(os.Stdin)
-	fmt.Println("CeDe (non-ADB) 0.1.1  /  Send links to Android TV")
+	fmt.Println("CeDe (non-ADB) 0.2.0  /  Send links to Android TV")
 	fmt.Println("Installing for Brave, Chrome, Edge and Chromium for this user.")
 	err = install(root)
 	if err != nil {

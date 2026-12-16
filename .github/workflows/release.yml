@@ -22,6 +22,7 @@ jobs:
           go-version: '1.25.x'
           cache: false
       - run: go test ./... && go vet ./...
+      - run: node --test tests/resume.test.cjs
       - name: Build installer with embedded extension
         env:
           GOOS: ${{ matrix.os }}
