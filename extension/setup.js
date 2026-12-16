@@ -82,6 +82,8 @@ function stop() {
   $('pair').disabled = false;
   $('connect').disabled = false;
   $('refresh').disabled = false;
+  $('address').disabled = false;
+  document.querySelectorAll('.device').forEach(el => el.disabled = false);
 }
 
 function retry(message) {
@@ -96,6 +98,8 @@ $('connectForm').onsubmit = event => {
   if (busy || port) return;
   const tv = $('address').value.trim();
   $('connect').disabled = $('refresh').disabled = true;
+  $('address').disabled = true;
+  document.querySelectorAll('.device').forEach(el => el.disabled = true);
   notice('Requesting a code on your TV…');
   const session = chrome.runtime.connectNative(host);
   port = session;

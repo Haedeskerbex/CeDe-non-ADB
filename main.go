@@ -54,7 +54,7 @@ func write(path string, b []byte, mode os.FileMode) error {
 
 func register(root string, remove bool) error {
 	manifest := hostName + ".json"
-	data, err := json.MarshalIndent(result{"name": hostName, "description": "CeDe TV helper", "type": "stdio", "path": filepath.Join(root, executable("cede-host")), "allowed_origins": []string{origin}}, "", "  ")
+	data, err := json.MarshalIndent(result{"name": hostName, "description": "CeDe Remote helper", "type": "stdio", "path": filepath.Join(root, executable("cede-host")), "allowed_origins": []string{origin}}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -158,18 +158,18 @@ func main() {
 			fmt.Println(err)
 			os.Exit(1)
 		}
-		fmt.Println("Registrations removed. Remove CeDe in your browsers and delete", root)
+		fmt.Println("Registrations removed. Remove CeDe (non-ADB) in your browsers and delete", root)
 		return
 	}
 	input := bufio.NewReader(os.Stdin)
-	fmt.Println("CeDe (non-ADB) 0.1.0  /  Send links to Android TV")
+	fmt.Println("CeDe (non-ADB) 0.1.1  /  Send links to Android TV")
 	fmt.Println("Installing for Brave, Chrome, Edge and Chromium for this user.")
 	err = install(root)
 	if err != nil {
 		fmt.Println("Setup stopped:", err)
 	} else {
 		fmt.Println("\nInstalled. Open brave://extensions, chrome://extensions or edge://extensions.")
-		fmt.Println("Updating? Click Reload on CeDe. Your saved TV stays selected.")
+		fmt.Println("Updating? Click Reload on CeDe (non-ADB). Your saved TV stays selected.")
 		fmt.Println("New install? Enable Developer mode, choose Load unpacked and select:")
 		fmt.Println(filepath.Join(root, "extension"))
 		if runtime.GOOS == "darwin" {
