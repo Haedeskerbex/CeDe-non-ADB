@@ -15,8 +15,8 @@ import (
 //go:embed extension/*
 var assets embed.FS
 
-const origin = "chrome-extension://dhhaglfnieifnnimcckdkfpdenjebain/"
-const hostName = "org.cede.tv"
+const origin = "chrome-extension://liijajbjhpldhciglnnaganimcnbeobi/"
+const hostName = "org.cede.remote"
 
 func rootPath() (string, error) {
 	if runtime.GOOS == "windows" {
@@ -24,10 +24,10 @@ func rootPath() (string, error) {
 		if base == "" {
 			return "", fmt.Errorf("LOCALAPPDATA is missing")
 		}
-		return filepath.Join(base, "CeDe"), nil
+		return filepath.Join(base, "CeDeRemote"), nil
 	}
 	home, err := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "cede"), err
+	return filepath.Join(home, ".local", "share", "cede-remote"), err
 }
 func write(path string, b []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -107,12 +107,8 @@ func register(root string, remove bool) error {
 	return nil
 }
 
-func install(root string, confirm func() bool) error {
+func install(root string) error {
 	if err := os.MkdirAll(root, 0700); err != nil {
-		return err
-	}
-	adb, err := findTools(root, confirm)
-	if err != nil {
 		return err
 	}
 	self, err := os.Executable()
@@ -124,9 +120,6 @@ func install(root string, confirm func() bool) error {
 		return err
 	}
 	if err = write(filepath.Join(root, executable("cede-host")), bin, 0700); err != nil {
-		return err
-	}
-	if err = write(filepath.Join(root, "adb.txt"), []byte(adb), 0600); err != nil {
 		return err
 	}
 	files, err := assets.ReadDir("extension")
@@ -155,8 +148,7 @@ func main() {
 		if os.Args[1] != origin {
 			os.Exit(1)
 		}
-		path, err := os.ReadFile(filepath.Join(root, "adb.txt"))
-		if err != nil || serve(os.Stdin, os.Stdout, adbRunner(strings.TrimSpace(string(path)))) != nil {
+		if serve(os.Stdin, os.Stdout, root) != nil {
 			os.Exit(1)
 		}
 		return
@@ -170,15 +162,9 @@ func main() {
 		return
 	}
 	input := bufio.NewReader(os.Stdin)
-	fmt.Println("CeDe 0.3.0  /  Send links to Android TV")
+	fmt.Println("CeDe (non-ADB) 0.1.0  /  Send links to Android TV")
 	fmt.Println("Installing for Brave, Chrome, Edge and Chromium for this user.")
-	err = install(root, func() bool {
-		fmt.Println("CeDe needs Android Platform Tools from Google (about 10 MB).")
-		fmt.Println("Read the Android SDK terms at https://developer.android.com/studio/terms")
-		fmt.Print("Do you agree to the terms and want to download the tools? [y/N] ")
-		line, _ := input.ReadString('\n')
-		return strings.EqualFold(strings.TrimSpace(line), "y") || strings.EqualFold(strings.TrimSpace(line), "yes")
-	})
+	err = install(root)
 	if err != nil {
 		fmt.Println("Setup stopped:", err)
 	} else {
@@ -197,4 +183,11 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
+}
+
+func executable(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
 }

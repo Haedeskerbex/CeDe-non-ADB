@@ -31,15 +31,15 @@ jobs:
         run: |
           mkdir dist
           case "$GOOS" in
-            windows) file=CeDe-Setup.exe ;;
-            darwin) file=CeDe-Setup.command ;;
-            linux) file=CeDe-Setup ;;
+            windows) file=CeDe-Remote-Setup.exe ;;
+            darwin) file=CeDe-Remote-Setup.command ;;
+            linux) file=CeDe-Remote-Setup ;;
           esac
           go build -trimpath -ldflags="-s -w" -o "$file" .
           if [ "$GOOS" = linux ]; then
-            tar -czf "dist/CeDe-$PLATFORM.tar.gz" "$file" LICENSE
+            tar -czf "dist/CeDe-Remote-$PLATFORM.tar.gz" "$file" LICENSE
           else
-            zip "dist/CeDe-$PLATFORM.zip" "$file" LICENSE
+            zip "dist/CeDe-Remote-$PLATFORM.zip" "$file" LICENSE
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -62,8 +62,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum CeDe-* > SHA256SUMS
+          sha256sum CeDe-Remote-* > SHA256SUMS
           notes="../docs/$GITHUB_REF_NAME.md"
           args=(--generate-notes)
           if [ -f "$notes" ]; then args=(--notes-file "$notes"); fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "CeDe $GITHUB_REF_NAME" "${args[@]}" CeDe-* SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "CeDe (non-ADB) $GITHUB_REF_NAME" "${args[@]}" CeDe-Remote-* SHA256SUMS

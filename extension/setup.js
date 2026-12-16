@@ -1,11 +1,7 @@
 const $ = id => document.getElementById(id);
-const names = {
-  'com.internet.tvbrowser': 'BROWSER', 'com.brave.browser': 'Brave',
-  'com.android.chrome': 'Chrome', 'com.phlox.tvwebbrowser': 'TV Bro',
-  'org.mozilla.firefox': 'Firefox'
-};
-const phases = ['connection', 'browser', 'details'];
-let saved, candidate, lastInfo;
+const host = 'org.cede.remote';
+const phases = ['connection', 'pairing', 'details'];
+let saved, port, timer;
 let busy = false;
 
 function notice(message = '', error = false) {
@@ -34,7 +30,7 @@ async function request(message, progress, done, failed = () => {}) {
   controls.forEach(el => el.disabled = true);
   notice(progress);
   try {
-    const data = await chrome.runtime.sendNativeMessage('org.cede.tv', message);
+    const data = await chrome.runtime.sendNativeMessage(host, message);
     if (data.error) {
       failed();
       notice(data.error, true);
@@ -44,7 +40,7 @@ async function request(message, progress, done, failed = () => {}) {
     }
   } catch {
     failed();
-    notice('CeDe helper unavailable. Run the installer for this browser and retry.', true);
+    notice('CeDe Remote helper unavailable. Run the installer for this browser and retry.', true);
   } finally {
     controls.forEach(el => el.disabled = false);
     busy = false;
@@ -73,66 +69,71 @@ function discover() {
 function connection(tv = '') {
   $('cancel').hidden = !saved;
   $('address').value = tv;
-  $('pairing').open = false;
   $('pairForm').reset();
   show('connection');
   discover();
 }
 
-$('refresh').onclick = discover;
-$('pairForm').onsubmit = event => {
-  event.preventDefault();
-  const code = $('code').value;
+function stop() {
+  clearTimeout(timer);
+  if (port) port.disconnect();
+  port = null;
   $('code').value = '';
-  request({op: 'pair', tv: $('pairAddress').value, code}, 'Pairing…', () => {
-    $('pairing').open = false;
-    $('address').value = '';
-    notice('Paired. Enter the connection address from the main Wireless debugging screen.');
-    requestAnimationFrame(() => $('address').focus());
-  });
-};
-
-function choose(info) {
-  if (!info.apps.length) return notice('Install a browser on your TV and reconnect.', true);
-  candidate = info;
-  $('model').textContent = [info.model, info.tv].filter(Boolean).join(' · ');
-  $('apps').replaceChildren();
-  for (const app of info.apps) {
-    const row = document.createElement('label');
-    const radio = document.createElement('input');
-    Object.assign(radio, {type: 'radio', name: 'app', value: app, required: true,
-      checked: saved?.fingerprint === info.fingerprint && saved.app === app});
-    const caption = document.createElement('span');
-    caption.textContent = names[app] || app;
-    if (names[app]) {
-      const packageName = document.createElement('small');
-      packageName.textContent = app;
-      caption.append(packageName);
-    }
-    row.append(radio, caption);
-    $('apps').append(row);
-  }
-  show('browser');
+  $('pair').disabled = false;
+  $('connect').disabled = false;
+  $('refresh').disabled = false;
 }
 
+function retry(message) {
+  stop();
+  show('connection');
+  notice(message, true);
+}
+
+$('refresh').onclick = discover;
 $('connectForm').onsubmit = event => {
   event.preventDefault();
-  request({op: 'inspect', tv: $('address').value}, 'Connecting… Approve only your computer on the TV.', choose);
+  if (busy || port) return;
+  const tv = $('address').value.trim();
+  $('connect').disabled = $('refresh').disabled = true;
+  notice('Requesting a code on your TV…');
+  const session = chrome.runtime.connectNative(host);
+  port = session;
+  timer = setTimeout(() => retry('Pairing timed out. Request a new code.'), 100000);
+  session.onDisconnect.addListener(() => {
+    const error = chrome.runtime.lastError;
+    if (session === port) retry(error ? 'Check the CeDe Remote helper installation.' : 'Connection closed. Retry pairing.');
+  });
+  session.onMessage.addListener(async data => {
+    if (session !== port) return;
+    if (data.error) return retry(data.error);
+    if (data.waiting) {
+      $('model').textContent = 'Check the screen of the TV at ' + tv + ' for the CeDe Remote code.';
+      show('pairing');
+      $('code').focus();
+      return;
+    }
+    stop();
+    const target = {model: data.model || 'Android TV', tv: data.tv, fingerprint: data.fingerprint};
+    try {
+      await chrome.storage.local.set({target});
+      saved = target;
+      details();
+      statusText('Connected', true);
+    } catch {
+      retry('Could not save your TV. Please try again.');
+    }
+  });
+  session.postMessage({op:'pair', tv});
 };
-$('back').onclick = () => connection(candidate.tv);
-$('browserForm').onsubmit = async event => {
+$('back').onclick = () => { stop(); show('connection'); };
+$('pairForm').onsubmit = event => {
   event.preventDefault();
-  const {model, tv, fingerprint} = candidate;
-  const target = {model, tv, fingerprint, app: new FormData(event.target).get('app')};
-  try {
-    await chrome.storage.local.set({target});
-    saved = target;
-    lastInfo = candidate;
-    details();
-    statusText('Connected', true);
-  } catch {
-    notice('Could not save your selection. Try again.', true);
-  }
+  if (!port || $('pair').disabled) return;
+  $('pair').disabled = true;
+  port.postMessage({op:'confirm', code:$('code').value});
+  $('code').value = '';
+  notice('Verifying the code…');
 };
 
 function statusText(text, connected = false) {
@@ -144,11 +145,9 @@ function details() {
   show('details');
   $('title').textContent = saved.model || 'TV details';
   statusText('Saved TV');
-  const [ip, port] = saved.tv.split(':');
   const fields = [
-    ['Manufacturer', lastInfo?.manufacturer], ['Android version', lastInfo?.android],
-    ['IP address', ip], ['ADB port', port], ['Browser', names[saved.app] || saved.app],
-    ['App package', names[saved.app] && saved.app]
+    ['TV address', saved.tv], ['Connection', 'Android TV Remote'],
+    ['Open links with', 'TV default browser or associated app']
   ];
   $('info').replaceChildren();
   for (const [name, value] of fields) {
@@ -161,34 +160,27 @@ function details() {
   }
 }
 
-function check(edit = false) {
+function check() {
   statusText('Checking connection…');
-  request({op: 'inspect', tv: saved.tv}, '', info => {
-    if (info.fingerprint !== saved.fingerprint) {
-      statusText('Device changed');
-      return notice('A different TV is using this address. Connect again to confirm it.', true);
-    }
-    lastInfo = info;
-    details();
-    statusText('Connected', true);
-    if (edit) choose(info);
-    else if (!info.apps.includes(saved.app)) notice('Your saved browser is unavailable. Choose another browser.', true);
-  }, () => statusText('Connection unverified'));
+  request({...saved, op:'check'}, '', () => statusText('Connected', true),
+    () => statusText('Connection unverified'));
 }
 
-$('check').onclick = () => check();
-$('change').onclick = () => check(true);
+$('check').onclick = check;
 $('test').onclick = () => request({...saved, op: 'send', url: 'https://example.org/'}, 'Sending test link…', () => {
   statusText('Connected', true);
-  notice('Android accepted the link. Look for Example Domain on your TV.');
+  notice('Sent the link. Look for Example Domain on your TV.');
 }, () => statusText('Test failed'));
 $('switch').onclick = () => connection();
-$('cancel').onclick = () => { details(); check(); };
-$('forget').onclick = async () => {
-  if (!confirm('Remove this TV from CeDe? Debugging authorization on your TV will stay active.')) return;
-  await chrome.storage.local.remove('target');
-  saved = candidate = lastInfo = null;
-  connection();
+$('cancel').onclick = () => { stop(); details(); check(); };
+$('forget').onclick = () => {
+  if (!confirm('Delete this computer’s CeDe Remote pairing key? All TVs and browser profiles using this key will need to pair again.')) return;
+  request({op:'forget'}, 'Removing pairing…', () => {
+    chrome.storage.local.remove('target').then(() => {
+      saved = null;
+      connection();
+    });
+  });
 };
 
 chrome.storage.local.get('target').then(({target}) => {

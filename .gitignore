@@ -4,3 +4,10 @@ __pycache__/
 .DS_Store
 platform-tools/
 /CeDe-Setup*
+
+*.pem
+*.key
+*.crt
+*.der
+*.test
+/CeDe-non-ADB

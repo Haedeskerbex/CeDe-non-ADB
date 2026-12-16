@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CeDe · TV setup</title>
+  <title>CeDe (non-ADB) · TV setup</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <aside>
-    <header><img src="tv.png" alt="" width="36">CeDe</header>
+    <header><img src="tv.png" alt="" width="36">CeDe Remote</header>
     <ol aria-label="Setup progress">
       <li><span>1</span>Connection</li>
-      <li><span>2</span>Browser</li>
+      <li><span>2</span>Pairing</li>
       <li><span>3</span>TV details</li>
     </ol>
     <svg class="diagram" viewBox="0 0 260 134" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -26,39 +26,30 @@
   <main>
     <section id="connection" hidden>
       <h1 tabindex="-1">Connect your TV</h1>
-      <p>Use the same trusted network for both devices. Turn on wireless or network debugging in your TV’s developer options.</p>
+      <p>Use the same trusted network for both devices. Select a TV with Android TV Remote Service. No TV debugging is needed.</p>
       <div class="line"><h2>Nearby devices</h2><button class="link" id="refresh">Search again</button></div>
       <div id="nearby"></div>
-      <details id="pairing">
-        <summary>Pair with a six-digit code</summary>
-        <p>On your TV, open Wireless debugging → Pair device with pairing code. Use the address shown with the code.</p>
-        <form id="pairForm">
-          <label>Pairing IP and port<input id="pairAddress" placeholder="192.168.1.20:37123" required></label>
-          <label>Pairing code<input id="code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label>
-          <button class="outline" id="pair">Pair device</button>
-        </form>
-      </details>
       <form id="connectForm">
-        <label>TV address<input id="address" placeholder="192.168.1.20 or 192.168.1.20:5555" spellcheck="false" required aria-describedby="hint"></label>
-        <small id="hint">Find the IP in Settings → Network. For wireless debugging, include the connection port shown on the main debugging screen. Classic ADB uses 5555.</small>
-        <div class="actions"><button id="connect">Connect</button><button type="button" class="link" id="cancel" hidden>Cancel</button></div>
+        <label>TV address<input id="address" placeholder="192.168.1.20" spellcheck="false" required></label>
+        <small>Confirm the IP in Settings → Network on your TV. A pairing code will appear on its screen.</small>
+        <div class="actions"><button id="connect">Show code on TV</button><button type="button" class="link" id="cancel" hidden>Cancel</button></div>
       </form>
     </section>
-    <section id="browser" hidden>
-      <h1 tabindex="-1">Choose a browser</h1>
+    <section id="pairing" hidden>
+      <h1 tabindex="-1">Pair your TV</h1>
       <p id="model"></p>
-      <form id="browserForm">
-        <fieldset><legend>Open links with</legend><div id="apps"></div></fieldset>
-        <small>Choose an app you trust. It will receive the full address of each link you send.</small>
-        <div class="actions"><button id="save">Save browser</button><button type="button" class="link" id="back">Back</button></div>
+      <form id="pairForm">
+        <label>Code on TV<input id="code" type="password" pattern="[A-Fa-f0-9]{6}" maxlength="6" autocomplete="off" required></label>
+        <small>Enter all six characters, including letters A–F. Pairing authorizes this computer as a TV remote.</small>
+        <div class="actions"><button id="pair">Pair and save</button><button type="button" class="link" id="back">Back</button></div>
       </form>
     </section>
     <section id="details" hidden>
       <h1 tabindex="-1" id="title">TV details</h1>
       <div class="line"><span id="state"></span><button class="link" id="check">Check connection</button></div>
       <dl id="info"></dl>
-      <div class="actions"><button id="test">Open example.org</button><button class="link" id="change">Change browser</button></div>
-      <p class="how">Click CeDe on a webpage or right-click a link to send it. Only the URL goes to your TV. Right-click the toolbar icon to return here.</p>
+      <div class="actions"><button id="test">Open example.org</button></div>
+      <p class="how">Click CeDe on a webpage or right-click a link to send it. Android opens the full URL in its default browser or an associated app. Right-click the toolbar icon to return here.</p>
       <div class="line"><button class="link" id="switch">Connect another TV</button><button class="link" id="forget">Forget TV</button></div>
     </section>
     <p role="status" id="notice"></p>

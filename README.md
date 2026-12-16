@@ -1,78 +1,36 @@
-# CeDe
+# CeDe (non-ADB)
 
-Open a webpage on Android TV with a click from your desktop. Pick a TV browser once, then use the toolbar button, right-click a link, or press **Alt + Shift + D**. The TV loads the address independently. You can close the tab on your computer.
+Send the current page or a link from Brave, Chrome, Edge or Chromium to Android TV. Pair with a code on the TV and click the toolbar button. Android chooses the default browser or another app associated with the link.
 
-**[Download CeDe v0.3.0](https://github.com/Haedeskerbex/CeDe/releases/tag/v0.3.0)** · [Report a problem](https://github.com/Haedeskerbex/CeDe/issues) · [MIT license](LICENSE)
+**[Download the desktop installer](https://github.com/Haedeskerbex/CeDe-non-ADB/releases/latest)** · [How the prototype performed](docs/experiments.md) · [Original CeDe](https://github.com/Haedeskerbex/CeDe)
 
-## Three steps to your first link
+This independent fork starts from CeDe v0.3.0. Both editions can coexist. This edition uses Android TV Remote Service v2. It requires a desktop helper for the local TLS connection. No ADB, TV developer options, Python, or extra TV app is required. Use original CeDe if you need to select a specific installed TV browser.
 
-| 1 · Connection | 2 · Browser | 3 · TV details |
-| --- | --- | --- |
-| [![Select a nearby TV or enter an address](docs/screenshots/connection.png)](docs/screenshots/connection.png) | [![Choose an installed TV browser](docs/screenshots/browser.png)](docs/screenshots/browser.png) | [![Check the connection and open a test page](docs/screenshots/details.png)](docs/screenshots/details.png) |
+## Get started
 
-Select a screenshot to enlarge it. Once you save a browser, CeDe opens directly to **TV details** and checks the connection.
+1. Download the **CeDe-Remote** archive for your computer from Releases. Extract it. Run **CeDe-Remote-Setup.exe** on Windows or **CeDe-Remote-Setup.command** on Mac. On Linux x64, open a terminal in the extracted folder and run `./CeDe-Remote-Setup`. Installers are unsigned. Use only software you trust.
+2. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`. Enable browser **Developer mode** and choose **Load unpacked**. Select the extension folder printed by the installer. On Linux press Ctrl+L to paste the path, or Cmd+Shift+G on Mac.
+3. Put both devices on the same trusted local network and turn on your TV. Select its address in setup or enter the private IPv4 address from TV network settings.
+4. Choose **Show code on TV**. Enter all six characters from the **CeDe Remote** prompt, including letters. Choose **Pair and save**, then **Open example.org**.
+5. Pin CeDe (non-ADB). Click it on a webpage, right-click a link or use **Alt+Shift+R**. Right-click the toolbar icon for settings.
 
-## Install on your computer
+## Compatibility
 
-**No Python, manual ADB setup or administrator account required.** Download one installer below, extract it and run CeDe-Setup. Choose a CeDe archive instead of GitHub’s source code ZIP.
+Tested on Linux with a Sony BRAVIA VU1. Windows, macOS and other TV models are experimental. The TV needs Android TV Remote Service v2 with app links enabled and a handler for web URLs. Some devices may show an app chooser. The TV decides which app receives each link. A successful send indicates no immediate rejection. The protocol does not confirm page loads.
 
-| Computer | Download | Run |
-| --- | --- | --- |
-| Linux x64 | [CeDe-Linux-x64.tar.gz](https://github.com/Haedeskerbex/CeDe/releases/download/v0.3.0/CeDe-Linux-x64.tar.gz) | Run `./CeDe-Setup` in a terminal in the extracted folder |
-| Windows x64 | [CeDe-Windows-x64.zip](https://github.com/Haedeskerbex/CeDe/releases/download/v0.3.0/CeDe-Windows-x64.zip) | Double-click **CeDe-Setup.exe** |
-| Mac with Apple silicon | [CeDe-Mac-Apple-Silicon.zip](https://github.com/Haedeskerbex/CeDe/releases/download/v0.3.0/CeDe-Mac-Apple-Silicon.zip) | Open **CeDe-Setup.command** |
-| Mac with Intel | [CeDe-Mac-Intel.zip](https://github.com/Haedeskerbex/CeDe/releases/download/v0.3.0/CeDe-Mac-Intel.zip) | Open **CeDe-Setup.command** |
-
-The installer reuses ADB or offers to download [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools) from Google after you review the SDK terms. It verifies the archive against a pinned SHA-256 checksum. It installs the helper for Brave, Chrome, Edge and Chromium in your user account. You can delete the download after installation.
-
-**Upgrading from v0.1 or v0.2?** Run the installer, then click **Reload** on CeDe in your browser’s extensions page. Your saved TV and browser should stay selected if you used the original installation folder.
-
-**First installation**
-
-1. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`.
-2. Enable **Developer mode**, click **Load unpacked** and select the installed folder printed by CeDe. Paste its path with Ctrl+L on Linux or Cmd+Shift+G on Mac.
-3. Pin CeDe. Setup opens automatically. Right-click the toolbar icon to reopen it later.
-
-Tested with Brave on Linux and a Sony BRAVIA running Android TV. Other desktop browsers, Windows, macOS and wireless pairing codes are experimental. The installers are unsigned. Your operating system may block them. Only run software you trust. TVs need network ADB and a browser that accepts web links. No companion app is required on the TV.
-
-## 1. Connect your TV
-
-Use a trusted home network. [Android debugging](https://developer.android.com/tools/adb) gives an authorized computer broad control of the TV. Approve only your computer, avoid public Wi-Fi and never forward debugging ports through the router.
-
-1. On the TV, open **Settings → System → About** (sometimes **Device Preferences → About**). If Developer options is hidden, select **Android TV OS build** or **Build** seven times. In **Developer options** look for Wireless debugging or Network debugging. The available settings vary by TV.
-2. If the TV offers **Pair device with pairing code**, open it. Expand **Pair with a six-digit code** in CeDe and enter the pairing IP, port and six digits. After pairing, return to the main Wireless debugging screen for the **connection port**, which can differ from the pairing port. Classic network ADB usually uses port 5555 and a confirmation on the TV instead.
-3. On **Connection**, wait for nearby devices or select **Search again**. CeDe lists connected devices and local ADB advertisements. Confirm the address on your TV before selecting it. If nothing appears, retry after a few seconds or enter the IPv4 address under **Settings → Network**. For a custom port, enter an address like `192.168.1.20:37219`.
-4. Select **Connect**. Approve your computer on the TV and retry if necessary.
-
-## 2. Choose a browser
-
-Confirm the model and address, select a trusted browser and click **Save browser**.
-
-## 3. Check TV details
-
-Review the connection status, TV model, manufacturer, Android version, address, port and selected browser. Select **Open example.org** to test sending a page. Use **Change browser** to select a different app or **Connect another TV** to replace the destination. Your saved TV stays selected until you save a replacement.
-
-## Using CeDe
-
-Click CeDe on an HTTP or HTTPS page or right-click a link and choose **CeDe · Send to TV**. The **OK** badge means Android accepted the launch request. Hover over **!** for an error. Change the shortcut from your browser’s extension shortcuts page.
-
-- **TV missing?** Discovery relies on ADB and mDNS. Guest Wi-Fi, client isolation and VPNs may prevent device communication. Use a private IPv4 address on the same network. If the IP or port changes, reconnect in settings.
-- **Browser missing?** Android may hide apps from link queries. Open the browser on TV once, complete its setup and retry. Some apps are listed by package name. Only select an app you recognize.
-- **Helper unavailable?** Run the installer again for the correct browser. Use the standard desktop browser package. Sandboxed builds may block native messaging.
-- **Page asks for login?** Sign in on the TV. Desktop cookies, playback position and form state stay on the computer. Internal browser pages, local files, credentials embedded in the authority and URLs over 32 KB are unsupported.
+- **No TVs found** — Use the IP address directly. Guest networks, client isolation and VPNs can block discovery or pairing. The helper uses local mDNS and TCP 6467 for pairing and 6466 for control.
+- **Connection failed** — Wake the TV, confirm the address, update Android TV Remote Service and try pairing again. If the address or TV key changes, reconnect through setup.
+- **Helper unavailable** — Run the matching installer and reload this extension. The original CeDe helper is separate. Sandboxed browser packages can block native messaging.
+- **Page needs a login** — Sign in on the TV. Desktop cookies, playback position and form state stay on the computer.
 
 ## Privacy and removal
 
-CeDe uses activeTab, context menus, local storage and native messaging. It stores one destination locally, including the address, model, browser package and a hash of the Android ID to detect address reuse. It sends the full selected URL, including query parameters and fragments, through local ADB. Avoid sensitive links. URLs may appear in system process information, logs or TV history. CeDe has no analytics or cloud relay.
+CeDe sends the selected HTTP or HTTPS address including queries and fragments directly to your TV. Avoid private links. No analytics or cloud relay. The extension stores one TV address, model and public key fingerprint locally. The helper saves a remote-control credential in remote.pem under the installation folder. Protect this key like a physical remote. The pairing code is used during setup only.
 
-**Forget TV** clears the saved destination. To revoke debugging access, forget the computer in the TV’s debugging settings or revoke debugging authorizations. Disable debugging when no longer needed.
-
-To uninstall, remove CeDe from your browsers and run the extracted installer with `--remove` (for example, `./CeDe-Setup --remove`). This unregisters the helper for all supported browsers. Delete the CeDe folder at `~/.local/share/cede` or `%LOCALAPPDATA%\CeDe` to remove the installed files. Leave any system ADB installation in place if other applications use it.
+**Forget TV** deletes the helper’s shared pairing credential for this computer user, affecting all TVs and browser profiles using this edition. Remove the pairing on the TV too if supported. To uninstall, remove the extension in your browser and run the installer with `--remove`. Delete the installed folder at `~/.local/share/cede-remote` or `%LOCALAPPDATA%\\CeDeRemote`.
 
 ## Development
 
-Contributors need Go 1.23 or newer. Run `go test ./...`, `go vet ./...` and `go build -o CeDe-Setup .`. The optional `CEDE_TEST_DOWNLOAD=1 go test -run TestDownload` downloads Google Platform Tools into a temporary folder and checks a fresh install and reuse. Review the [SDK terms](https://developer.android.com/studio/terms) before running that integration test.
+Use Go 1.23 or later. Run `go test ./...`, `go vet ./...` and `go build -o CeDe-Remote-Setup .`. The Go binary embeds the Manifest V3 extension and registers a separate native host, org.cede.remote. Pairing uses a persistent native messaging port. Subsequent sends check the TV public key against the pairing fingerprint. The [optional Python experiments](experiments/remote.py) are independent of the installer. See [test notes](docs/experiments.md) for reproduction instructions.
 
-The [Manifest V3 extension](extension) communicates with [the Go helper](host.go) via native messaging. The [installer](main.go) embeds the extension and registers its fixed ID. [Platform Tools hashes](tools.go) must be updated when changing the pinned revision. A version tag triggers the [release workflow](.github/workflows/release.yml).
-
-For hardware tests, check discovery, authorization, browser selection, a URL with a query and fragment, and a disconnected TV. Include OS, browser and Android versions in bug reports. Omit private addresses, pairing codes and sensitive URLs.
+MIT licensed. Based on [Haedeskerbex/CeDe](https://github.com/Haedeskerbex/CeDe/tree/7c97f3e). Protocol reference and experiments used [androidtvremote2](https://github.com/tronikos/androidtvremote2).

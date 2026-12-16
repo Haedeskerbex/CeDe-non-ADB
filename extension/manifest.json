@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "CeDe",
-  "version": "0.3.0",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtWdehylhn8qkDaWEhH+/MHeLbsTv6sv9ibwud4meaZ2xNojygnD5nMwU+17qZee0hZ81winbBwjtPG7QOfeUSGJOpBLv+IZaIF45kf1ARGpElKKv4iHypCgecr+Ac0rqHhyNAqmyt0DNbyza7OvAhbc7ZVWv3HDqSgBpYsa94G0YJqQcCgF3nRwx8G6F8mJdNDjUy3x43Y5kxxwmztdDIg1rOX9fxFsTv1u4ocXCRlaAs0ujkKjCxznudx3FKeoFks2BuCtv8JXipEaqW2kAKBzgluCfR2kQmS1ua1sOdV10tj47lqEoqbs2HVTNjgG/R7t74rVoUxvZKaDnSIKBIwIDAQAB",
-  "description": "Open pages and links in your preferred Android TV browser.",
+  "name": "CeDe (non-ADB)",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtV1/zIbg7PQq9IJeJ5KO4F2yvm2AV398R7X3pD6/jvgrL3WqGUTHnzaAPvKby1hEB1oqPcVWReXoKJSlroB8Itcx1HpFucXy/K3DlyIW37LVDSYeIN6ia7w+rqX557PMumPEZvpgTmoU3QTb0S7DxCvGbxBG2uDyRpDK0d15LtVRXTOQ7ifF6Ip2H20wQNUB4R93Dqxm+mAyxcM2zdF+EcFzbniI389L6gRNVXpjgV3ydxrUx8DARmBghjSPgjvVTWMUUmmjIzZYmxC70qqBd+DqBM4a6jiZS0XxQfFSPrN207My9jYEbtcXTqI3XM70aV2aQe3xKn4q8aItePo1HQIDAQAB",
+  "description": "Pair with Android TV and open links using its default web handler. No ADB required.",
   "permissions": [
     "activeTab",
     "contextMenus",
@@ -14,7 +14,7 @@
     "service_worker": "worker.js"
   },
   "action": {
-    "default_title": "CeDe \u00b7 Send to TV",
+    "default_title": "CeDe Remote \u00b7 Send to TV",
     "default_icon": "tv.png"
   },
   "icons": {
@@ -23,7 +23,7 @@
   "commands": {
     "_execute_action": {
       "suggested_key": {
-        "default": "Alt+Shift+D"
+        "default": "Alt+Shift+R"
       }
     }
   },

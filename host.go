@@ -2,190 +2,162 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"github.com/grandcat/zeroconf"
 	"io"
 	"net/netip"
 	"net/url"
-	"os/exec"
-	"regexp"
-	"slices"
-	"strconv"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
 
-type request struct{ Op, TV, Code, Fingerprint, App, URL string }
+type request struct{ Op, TV, Fingerprint, URL, Code string }
 type result map[string]any
-type runner func(input string, args ...string) string
 
-func adbRunner(path string) runner {
-	return func(input string, args ...string) string {
-		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, path, args...)
-		cmd.Stdin = strings.NewReader(input + "\n")
-		cmd.WaitDelay = time.Second
-		hideWindow(cmd)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			return ""
-		}
-		return strings.TrimSpace(string(out))
-	}
-}
-func endpoint(raw string) string {
-	ip, p, has := strings.Cut(strings.TrimSpace(raw), ":")
-	addr, err := netip.ParseAddr(ip)
-	if err != nil || !addr.Is4() || !addr.IsPrivate() {
-		return ""
-	}
-	if !has {
-		p = "5555"
-	}
-	port, err := strconv.ParseUint(p, 10, 16)
-	if err != nil || port == 0 {
-		return ""
-	}
-	return netip.AddrPortFrom(addr, uint16(port)).String()
-}
-func discover(run runner) []string {
-	devices := []string{}
-	for _, cmd := range [][]string{{"devices"}, {"mdns", "services"}} {
-		for _, line := range strings.Split(run("", cmd...), "\n") {
-			fields := strings.Fields(line)
-			if len(fields) < 2 || strings.Contains(line, "pairing") {
-				continue
-			}
-			raw := fields[0]
-			if strings.Contains(line, "_adb") {
-				raw = fields[len(fields)-1]
-			}
-			if tv := endpoint(raw); tv != "" && !slices.Contains(devices, tv) {
-				devices = append(devices, tv)
-			}
-		}
-	}
-	slices.Sort(devices)
-	return devices
-}
-
-var component = regexp.MustCompile("^([A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z0-9_]+)+)/[.A-Za-z0-9_$]+$")
-var identity = regexp.MustCompile("^[a-fA-F0-9]{1,16}$")
-var pairCode = regexp.MustCompile("^[0-9]{6}$")
-
-const view = "android.intent.action.VIEW"
-
-func browsers(shell func(string) string) map[string]bool {
-	apps := map[string]bool{}
-	for _, suffix := range []string{"", " -t text/html", " -t text/html -p com.internet.tvbrowser"} {
-		for _, line := range strings.Split(shell("cmd package query-activities --components -a "+view+" -d https://example.org"+suffix), "\n") {
-			if m := component.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-				if _, exists := apps[m[1]]; !exists {
-					apps[m[1]] = suffix != ""
-				}
-			}
-		}
-	}
-	return apps
+func validIP(s string) bool {
+	ip, e := netip.ParseAddr(s)
+	return e == nil && ip.Is4() && ip.IsPrivate()
 }
 func validURL(raw string) bool {
 	u, e := url.Parse(raw)
 	return e == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil && len(raw) <= 32768 && !strings.ContainsAny(raw, " \\")
 }
-func failure(s string) result { return result{"error": s} }
-func handle(r request, run runner) result {
-	if r.Op == "discover" {
-		return result{"devices": discover(run)}
+func discover() []string {
+	list := []string{}
+	resolver, e := zeroconf.NewResolver(zeroconf.SelectIPTraffic(zeroconf.IPv4))
+	if e != nil {
+		return list
 	}
-	tv := endpoint(r.TV)
-	if tv == "" {
-		return failure("Enter a private IPv4 address and optional port.")
+	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
+	defer cancel()
+	entries := make(chan *zeroconf.ServiceEntry, 16)
+	if resolver.Browse(ctx, "_androidtvremote2._tcp", "local.", entries) != nil {
+		return list
+	}
+	found := map[string]bool{}
+	for {
+		select {
+		case entry, ok := <-entries:
+			if !ok {
+				sort.Strings(list)
+				return list
+			}
+			for _, ip := range entry.AddrIPv4 {
+				if s := ip.String(); validIP(s) && !found[s] {
+					list = append(list, s)
+					found[s] = true
+				}
+			}
+		case <-ctx.Done():
+			sort.Strings(list)
+			return list
+		}
+	}
+}
+func readRequest(in io.Reader) (request, error) {
+	var r request
+	var n uint32
+	if e := binary.Read(in, binary.NativeEndian, &n); e != nil {
+		return r, e
+	}
+	if n > 256000 {
+		return r, errors.New("message too large")
+	}
+	data := make([]byte, n)
+	if _, e := io.ReadFull(in, data); e != nil {
+		return r, e
+	}
+	return r, json.Unmarshal(data, &r)
+}
+func reply(out io.Writer, data result) error {
+	b, e := json.Marshal(data)
+	if e != nil {
+		return e
+	}
+	if e = binary.Write(out, binary.NativeEndian, uint32(len(b))); e != nil {
+		return e
+	}
+	_, e = out.Write(b)
+	return e
+}
+func handle(root string, r request, in io.Reader, out io.Writer) (result, error) {
+	if r.Op == "discover" {
+		return result{"devices": discover()}, nil
+	}
+	if r.Op == "forget" {
+		e := os.Remove(filepath.Join(root, "remote.pem"))
+		if os.IsNotExist(e) {
+			e = nil
+		}
+		return result{"removed": true}, e
+	}
+	if !validIP(r.TV) {
+		return nil, errors.New("Enter the private IPv4 address from TV network settings.")
 	}
 	switch r.Op {
-	case "pair":
-		if !pairCode.MatchString(r.Code) || !strings.Contains(run(r.Code, "pair", tv), "Successfully paired") {
-			return failure("Check the pairing port and request a fresh six-digit code.")
-		}
-		return result{"paired": true}
+	case "pair", "check":
+		r.URL = ""
 	case "send":
 		if !validURL(r.URL) {
-			return failure("Choose an HTTP or HTTPS link without embedded credentials (32 KB max).")
+			return nil, errors.New("Choose an HTTP or HTTPS address without credentials (32 KB max).")
 		}
-	case "inspect":
 	default:
-		return failure("Unknown request.")
+		return nil, errors.New("Unknown operation.")
 	}
-	if run("", "-s", tv, "get-state") != "device" {
-		run("", "connect", tv)
-		if run("", "-s", tv, "get-state") != "device" {
-			return failure("Check the connection port, approve debugging on the TV and retry.")
+	pairing := r.Op == "pair"
+	cert, e := identity(root, pairing)
+	if e != nil {
+		return nil, e
+	}
+	if pairing {
+		c, e := dial(r.TV, cert, "")
+		if e != nil {
+			return nil, e
 		}
-	}
-	shell := func(cmd string) string { return run("", "-s", tv, "shell", cmd) }
-	id := shell("settings get secure android_id")
-	if !identity.MatchString(id) {
-		return failure("Could not identify the TV. Check debugging authorization.")
-	}
-	fp := fmt.Sprintf("%x", sha256.Sum256([]byte(id)))
-	if r.Op == "inspect" {
-		names := []string{}
-		for name := range browsers(shell) {
-			names = append(names, name)
+		defer c.Close()
+		if e = c.begin(); e != nil {
+			return nil, e
 		}
-		slices.Sort(names)
-		return result{
-			"tv": tv, "model": shell("getprop ro.product.model"),
-			"manufacturer": shell("getprop ro.product.manufacturer"),
-			"android":      shell("getprop ro.build.version.release"),
-			"fingerprint":  fp, "apps": names,
+		if e = reply(out, result{"waiting": true}); e != nil {
+			return nil, e
 		}
+		next, e := readRequest(in)
+		if e != nil || next.Op != "confirm" {
+			return nil, errors.New("Pairing cancelled.")
+		}
+		if e = c.finish(cert, strings.TrimSpace(next.Code)); e != nil {
+			return nil, e
+		}
+		r.Fingerprint = c.pin
+		c.Close()
 	}
-	if fp != r.Fingerprint {
-		return failure("Device changed. Reconnect in CeDe settings.")
+	if len(r.Fingerprint) != 64 {
+		return nil, errors.New("Pair the TV first.")
 	}
-	mime, ok := browsers(shell)[r.App]
-	if !ok {
-		return failure("Select an available browser in settings.")
+	c, e := dial(r.TV, cert, r.Fingerprint)
+	if e != nil {
+		return nil, e
 	}
-	cmd := "am start -a " + view + " -p " + r.App
-	if mime {
-		cmd += " -t text/html"
+	defer c.Close()
+	model, e := c.launch(r.URL)
+	if e != nil {
+		return nil, e
 	}
-	// adb shell parses a POSIX shell command even on Windows hosts.
-	out := shell(cmd + " -d '" + strings.ReplaceAll(r.URL, "'", "'\\''") + "'")
-	if !strings.Contains(out, "Starting: Intent") || strings.Contains(out, "Error") || strings.Contains(out, "Exception") {
-		return failure("Android could not open the link. Try another browser.")
-	}
-	return result{"sent": true}
+	return result{"model": model, "tv": r.TV, "fingerprint": r.Fingerprint, "sent": r.Op == "send"}, nil
 }
-
-func serve(in io.Reader, out io.Writer, run runner) error {
-	var size uint32
-	if err := binary.Read(in, binary.NativeEndian, &size); err != nil {
-		return err
+func serve(in io.Reader, out io.Writer, root string) error {
+	r, e := readRequest(in)
+	if e != nil {
+		return e
 	}
-	if size > 256000 {
-		return errors.New("message too large")
+	data, e := handle(root, r, in, out)
+	if e != nil {
+		return reply(out, result{"error": e.Error()})
 	}
-	data := make([]byte, size)
-	if _, err := io.ReadFull(in, data); err != nil {
-		return err
-	}
-	var r request
-	if err := json.Unmarshal(data, &r); err != nil {
-		return err
-	}
-	reply, err := json.Marshal(handle(r, run))
-	if err != nil {
-		return err
-	}
-	if err = binary.Write(out, binary.NativeEndian, uint32(len(reply))); err != nil {
-		return err
-	}
-	_, err = out.Write(reply)
-	return err
+	return reply(out, data)
 }

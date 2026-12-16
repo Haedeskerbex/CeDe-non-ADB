@@ -3,94 +3,61 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
-	"slices"
-	"strings"
+	"encoding/json"
+	"os"
 	"testing"
 )
 
-func TestValidation(t *testing.T) {
-	if endpoint("10.1.2.3") != "10.1.2.3:5555" || endpoint("192.168.1.1:37200") == "" {
-		t.Fatal("valid endpoint rejected")
+func TestAddress(t *testing.T) {
+	if !validIP("10.0.0.1") || validIP("127.0.0.1") || validIP("1.1.1.1") || validIP("10.1.1.1:5555") {
+		t.Fatal("invalid LAN address policy")
 	}
-	for _, s := range []string{"127.0.0.1", "8.8.8.8", "10.0.0.1:65536", "10.0.0.1;ls"} {
-		if endpoint(s) != "" {
+}
+func TestLinks(t *testing.T) {
+	for _, s := range []string{"file:///a", "intent://example.org", "https://a:b@example.org", "https://example.org/\n", "https://", "javascript:1"} {
+		if validURL(s) {
 			t.Fatal(s)
 		}
 	}
-	for _, s := range []string{"file:///tmp", "javascript:1", "https://a:b@example.org", "https://example.org/\n", "http://", "https://example.org/" + strings.Repeat("a", 33000)} {
-		if validURL(s) {
-			t.Fatal("bad URL accepted")
-		}
-	}
-}
-func TestDiscover(t *testing.T) {
-	list := discover(func(_ string, args ...string) string {
-		return "10.1.1.1:5555 device\nabc _adb._tcp 10.1.1.1:5555\nabc _adb-tls-pairing._tcp 10.1.1.1:31234"
-	})
-	if !slices.Equal(list, []string{"10.1.1.1:5555"}) {
-		t.Fatal(list)
-	}
-}
-func TestPair(t *testing.T) {
-	r := handle(request{Op: "pair", TV: "10.1.1.1:22334", Code: "012345"}, func(input string, args ...string) string {
-		if input != "012345" || len(args) != 2 {
-			t.Fatal("expected code via stdin")
-		}
-		return "Successfully paired"
-	})
-	if r["paired"] != true {
-		t.Fatal(r)
-	}
-}
-func TestSend(t *testing.T) {
-	var launch string
-	run := func(_ string, args ...string) string {
-		cmd := args[len(args)-1]
-		switch {
-		case cmd == "getprop ro.product.manufacturer":
-			return "Maker"
-		case cmd == "getprop ro.build.version.release":
-			return "11"
-		case cmd == "get-state":
-			return "device"
-		case strings.HasPrefix(cmd, "settings"):
-			return "abc123"
-		case strings.HasPrefix(cmd, "cmd package") && strings.Contains(cmd, "text/html"):
-			return "com.example.browser/.Main"
-		case strings.HasPrefix(cmd, "am start"):
-			launch = cmd
-			return "Starting: Intent"
-		}
-		return ""
-	}
-	r := request{Op: "inspect", TV: "10.0.0.2", App: "com.example.browser", URL: "https://example.org/a'b?x=1&y=$(echo)#ok"}
-	info := handle(r, run)
-	if info["manufacturer"] != "Maker" || info["android"] != "11" {
-		t.Fatal(info)
-	}
-	fp := info["fingerprint"].(string)
-	r.Op = "send"
-	if handle(r, run)["error"] == nil || launch != "" {
-		t.Fatal("address reuse")
-	}
-	r.Fingerprint = fp
-	if handle(r, run)["sent"] != true || !strings.HasSuffix(launch, "-t text/html -d 'https://example.org/a'\\''b?x=1&y=$(echo)#ok'") {
-		t.Fatal(launch)
-	}
-	r.App = "com.bad;ls"
-	if handle(r, run)["error"] == nil {
-		t.Fatal("unknown package accepted")
+	url := "https://example.org/a?b=1&c=2#fragment"
+	if !validURL(url) || string(frame{}.sub(90, frame{}.str(1, url)).get(90).get(1)) != url {
+		t.Fatal("link changed")
 	}
 }
 func TestWire(t *testing.T) {
-	var in, out bytes.Buffer
-	body := `{"op":"discover"}`
-	binary.Write(&in, binary.NativeEndian, uint32(len(body)))
-	in.WriteString(body)
-	if err := serve(&in, &out, func(string, ...string) string { return "" }); err != nil {
-		t.Fatal(err)
+	var input, output bytes.Buffer
+	reply(&input, result{"op": "send", "tv": "10.1.1.1", "url": "file:///a"})
+	if e := serve(&input, &output, t.TempDir()); e != nil {
+		t.Fatal(e)
 	}
-	if int(binary.NativeEndian.Uint32(out.Bytes())) != out.Len()-4 || out.String()[4:] != `{"devices":[]}` {
-		t.Fatal(out.String())
+	var r result
+	if int(binary.NativeEndian.Uint32(output.Bytes())) != output.Len()-4 || json.Unmarshal(output.Bytes()[4:], &r) != nil || r["error"] == nil {
+		t.Fatal(output.String())
+	}
+}
+func TestIdentity(t *testing.T) {
+	root := t.TempDir()
+	a, e := identity(root, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	b, e := identity(root, false)
+	if e != nil || !bytes.Equal(a.Certificate[0], b.Certificate[0]) {
+		t.Fatal("key changed")
+	}
+	if _, e := handle(root, request{Op: "forget"}, nil, nil); e != nil {
+		t.Fatal(e)
+	}
+	entries, _ := os.ReadDir(root)
+	if len(entries) != 0 {
+		t.Fatal("key retained")
+	}
+}
+func TestEmptyMessage(t *testing.T) {
+	if (frame{0x12, 0}).get(2) == nil {
+		t.Fatal("empty active request")
+	}
+	if (frame{0x12, 0xff}).get(2) != nil {
+		t.Fatal("invalid length")
 	}
 }
