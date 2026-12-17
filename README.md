@@ -25,7 +25,7 @@ Click the toolbar icon or use **Alt+Shift+R** on a playing or paused video. CeDe
 | YouTube watch pages and Shorts | A timed watch link with playlist context when available |
 | Netflix watch pages | An experimental time parameter. Sign in to the same TV profile. Netflix may ignore the parameter or use its own progress |
 | Vimeo and direct MP4, WebM, OGV or M4V links | A media time fragment |
-| Atlantic and other sites | The original page and a local seek reminder when the time is readable |
+| other sites | The original page and a local seek reminder when the time is readable |
 
 **Time** means a timed link was sent. **Try** means Netflix may ignore it. **Page** means the URL was sent without adding a time. Hover over the icon for details. Right-click the toolbar icon and choose **Send directly to TV (original URL)** to skip playback detection and the redirect. Android may open the YouTube app in this mode. Right-clicking a link always sends the link unchanged.
 
